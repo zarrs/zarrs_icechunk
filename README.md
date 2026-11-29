@@ -1,7 +1,7 @@
 # zarrs_icechunk
 
 [![Latest Version](https://img.shields.io/crates/v/zarrs_icechunk.svg)](https://crates.io/crates/zarrs_icechunk)
-[![icechunk 0.3](https://img.shields.io/badge/icechunk-0.3-blue)](https://crates.io/crates/icechunk)
+[![icechunk 2.4](https://img.shields.io/badge/icechunk-2.4-blue)](https://crates.io/crates/icechunk)
 [![zarrs_icechunk documentation](https://docs.rs/zarrs_icechunk/badge.svg)](https://docs.rs/zarrs_icechunk)
 ![msrv](https://img.shields.io/crates/msrv/zarrs_icechunk)
 [![build](https://github.com/LDeakin/zarrs_icechunk/actions/workflows/ci.yml/badge.svg)](https://github.com/LDeakin/zarrs_icechunk/actions/workflows/ci.yml)
@@ -28,19 +28,19 @@ use zarrs_icechunk::AsyncIcechunkStore;
 // Create an icechunk repository
 let storage = icechunk::new_in_memory_storage().await?;
 let config = RepositoryConfig::default();
-let repo = Repository::create(Some(config), storage, HashMap::new()).await?;
+let repo = Repository::create(storage).config(config).execute().await?;
 
 // Do some array/metadata manipulation with zarrs, then commit a snapshot
 let session = repo.writable_session("main").await?;
 let store = Arc::new(AsyncIcechunkStore::new(session));
 let array: Array<AsyncIcechunkStore> = ...;
-let snapshot0 = store.session().write().await.commit("Initial commit", None).await?;
+let snapshot0 = store.session().write().await.commit("Initial commit").execute().await?;
 
 // Do some more array/metadata manipulation, then commit another snapshot
 let session = repo.writable_session("main").await?;
 let store = Arc::new(AsyncIcechunkStore::new(session));
 let array: Array<AsyncIcechunkStore> = ...;
-let snapshot1 = store.session().write().await.commit("Update data", None).await?;
+let snapshot1 = store.session().write().await.commit("Update data").execute().await?;
 
 // Checkout the first snapshot
 let session = repo.readonly_session(&VersionInfo::SnapshotId(snapshot0)).await?;

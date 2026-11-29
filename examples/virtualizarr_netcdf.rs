@@ -1,7 +1,8 @@
 use std::{collections::HashMap, error::Error, path::Path, sync::Arc};
 
 use icechunk::{
-    repository::VersionInfo, virtual_chunks::VirtualChunkContainer, Repository, RepositoryConfig,
+    config::Credentials, repository::VersionInfo, storage::new_http_storage,
+    virtual_chunks::VirtualChunkContainer, Repository, RepositoryConfig,
 };
 use zarrs::{
     array::{Array, ArrayMetadata},
@@ -16,16 +17,23 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let storage =
         icechunk::new_local_filesystem_storage(Path::new("./examples/data/test.icechunk.zarr"))
             .await?;
+    let url_prefix = "https://github.com/";
     let mut config = RepositoryConfig::default();
     config.set_virtual_chunk_container(VirtualChunkContainer::new(
-        "https://github.com/".to_string(),
+        url_prefix.to_string(),
         icechunk::ObjectStoreConfig::Http(Default::default()),
     )?)?;
-    let repo = Repository::open(storage)
+    let mut repo = Repository::open(storage)
         .config(config)
-        .authorize_virtual_chunk_access(HashMap::from([("https://github.com".to_string(), None)]))
+        .authorize_virtual_chunk_access(HashMap::from([(
+            url_prefix.to_string(),
+            Some(Credentials::HttpAccess),
+        )]))
         .execute()
         .await?;
+    // GitHub rejects the unquoted If-Match ETag sent by Icechunk's default HTTP fetcher.
+    // Register HTTP storage so Icechunk verifies the ETag from the range response.
+    repo.set_virtual_chunk_storage(url_prefix, new_http_storage(url_prefix, None, None)?)?;
 
     let session = repo
         .readonly_session(&VersionInfo::BranchTipRef("main".to_string()))
