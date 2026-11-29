@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/zarrs/zarrs_icechunk/compare/v0.6.0...HEAD)
 
+### Changed
+- **Breaking**: Upgrade the re-exported `icechunk` crate to `~2.4.0`
+- Update the `virtualizarr_netcdf` example for `icechunk` 2.4.0
+
 ## [0.6.0](https://github.com/zarrs/zarrs_icechunk/releases/tag/v0.6.0) - 2026-10-10
 
 ### Changed
