@@ -2,6 +2,8 @@ use std::{num::NonZeroU64, sync::Arc};
 
 use icechunk::{repository::VersionInfo, Repository, RepositoryConfig};
 use zarrs::array::{data_type, ArrayBuilder, ArraySubset};
+use zarrs::storage::byte_range::ByteRange;
+use zarrs::storage::AsyncReadableStorageTraits;
 use zarrs_icechunk::AsyncIcechunkStore;
 
 #[tokio::test]
@@ -88,5 +90,34 @@ async fn icechunk_array() -> Result<(), Box<dyn std::error::Error>> {
         vec![1u8, 2, 0, 0]
     );
 
+    Ok(())
+}
+
+#[tokio::test]
+async fn icechunk_get_partial_missing_chunk() -> Result<(), Box<dyn std::error::Error>> {
+    let storage = icechunk::new_in_memory_storage().await?;
+    let config = RepositoryConfig::default();
+    let repo = Repository::create(storage).config(config).execute().await?;
+    let session = repo.writable_session("main").await?;
+    let store = Arc::new(AsyncIcechunkStore::new(session));
+    let array = ArrayBuilder::new(vec![4], vec![2], data_type::uint8(), 0u8)
+        .bytes_to_bytes_codecs(vec![])
+        .build(store.clone(), "/array")?;
+    array.async_store_metadata().await?;
+    array.async_store_chunk(&[0], &[1u8, 2]).await?;
+
+    let written = array.chunk_key(&[0]);
+    assert_eq!(
+        store.get_partial(&written, ByteRange::Suffix(1)).await?,
+        Some(vec![2u8].into())
+    );
+
+    // A missing chunk is `None` for a partial read, as for a whole read
+    let missing = array.chunk_key(&[1]);
+    assert_eq!(store.get(&missing).await?, None);
+    assert_eq!(
+        store.get_partial(&missing, ByteRange::Suffix(1)).await?,
+        None
+    );
     Ok(())
 }
