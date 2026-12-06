@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/zarrs/zarrs_icechunk/compare/v0.7.0...HEAD)
 
+### Fixed
+- `get_partial_many` returns `None` for a missing key, as `get` does, instead of an error
+
 ## [0.7.0](https://github.com/zarrs/zarrs_icechunk/releases/tag/v0.7.0) - 2026-11-30
 
 ### Changed

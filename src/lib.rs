@@ -181,13 +181,15 @@ impl AsyncReadableStorageTraits for AsyncIcechunkStore {
             .collect();
         let result =
             handle_result_notfound(self.store().await.get_partial_values(byte_ranges).await)?;
-        if let Some(result) = result {
-            Ok(Some(
-                futures::stream::iter(result.into_iter().map(handle_result)).boxed(),
-            ))
-        } else {
-            Ok(None)
-        }
+        let Some(result) = result else {
+            return Ok(None);
+        };
+        // `get_partial_values` reports a missing key per range, so map it to `None` as `get` does
+        let result: Option<Vec<Bytes>> = result
+            .into_iter()
+            .map(handle_result_notfound)
+            .collect::<Result<_, _>>()?;
+        Ok(result.map(|result| futures::stream::iter(result.into_iter().map(Ok)).boxed()))
     }
 
     // NOTE: this does not differentiate between not found and empty
