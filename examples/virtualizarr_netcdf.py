@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
-#     "icechunk==2.4.0",
+#     "icechunk==2.4.2",
 #     "virtualizarr[icechunk,hdf]==2.7.3",
 # ]
 # ///

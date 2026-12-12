@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/zarrs/zarrs_icechunk/compare/v0.7.1...HEAD)
 
+### Changed
+- Bump `icechunk` to 2.4.2
+
 ## [0.7.1](https://github.com/zarrs/zarrs_icechunk/releases/tag/v0.7.1) - 2026-12-06
 
 ### Fixed
