@@ -75,7 +75,7 @@ fn handle_err(err: icechunk::store::StoreError) -> StorageError {
     StorageError::Other(err.to_string())
 }
 
-/// Map [`icechunk::zarr::StoreError::NotFound`] to None, pass through other errors
+/// Map missing keys and chunks whose parent array is absent to `None`.
 fn handle_result_notfound<T>(
     result: Result<T, icechunk::store::StoreError>,
 ) -> Result<Option<T>, StorageError> {
@@ -84,7 +84,10 @@ fn handle_result_notfound<T>(
         Err(err) => {
             if matches!(
                 err.kind(),
-                &icechunk::store::StoreErrorKind::NotFound { .. }
+                icechunk::store::StoreErrorKind::NotFound(_)
+                    | icechunk::store::StoreErrorKind::SessionError(
+                        icechunk::session::SessionErrorKind::NodeNotFound { .. }
+                    )
             ) {
                 Ok(None)
             } else {
@@ -179,8 +182,14 @@ impl AsyncReadableStorageTraits for AsyncIcechunkStore {
                 (key, byte_range)
             })
             .collect();
-        let result =
-            handle_result_notfound(self.store().await.get_partial_values(byte_ranges).await)?;
+        let store = self.store().await;
+        // With no ranges, no per-range result can tell us the key is missing.
+        if byte_ranges.is_empty()
+            && !handle_result_notfound(store.exists(key.as_str()).await)?.unwrap_or(false)
+        {
+            return Ok(None);
+        }
+        let result = handle_result_notfound(store.get_partial_values(byte_ranges).await)?;
         let Some(result) = result else {
             return Ok(None);
         };
@@ -192,10 +201,15 @@ impl AsyncReadableStorageTraits for AsyncIcechunkStore {
         Ok(result.map(|result| futures::stream::iter(result.into_iter().map(Ok)).boxed()))
     }
 
-    // NOTE: this does not differentiate between not found and empty
     async fn size_key(&self, key: &StoreKey) -> Result<Option<u64>, StorageError> {
-        let key = key.to_string();
-        handle_result(self.store().await.getsize(&key).await).map(Some)
+        let store = self.store().await;
+        let size = handle_result_notfound(store.getsize(key.as_str()).await)?;
+        // Icechunk reports a size of zero for missing chunks and empty values.
+        if size == Some(0) && !handle_result(store.exists(key.as_str()).await)? {
+            Ok(None)
+        } else {
+            Ok(size)
+        }
     }
 
     fn supports_get_partial(&self) -> bool {
