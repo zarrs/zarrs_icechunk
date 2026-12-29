@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/zarrs/zarrs_icechunk/compare/v0.9.0...HEAD)
 
+### Fixed
+- Return `None` for missing keys in `size_key` and empty range requests, including chunks of missing arrays
+
 ## [0.9.0](https://github.com/zarrs/zarrs_icechunk/releases/tag/v0.9.0) - 2026-12-24
 
 ### Changed

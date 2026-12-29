@@ -3,7 +3,7 @@ use std::{num::NonZeroU64, sync::Arc};
 use icechunk::{repository::VersionInfo, Repository, RepositoryConfig};
 use zarrs::array::{data_type, ArrayBuilder, ArraySubset};
 use zarrs::storage::byte_range::ByteRange;
-use zarrs::storage::AsyncReadableStorageTraits;
+use zarrs::storage::{AsyncReadableStorageTraits, Bytes, StoreKey};
 use zarrs_icechunk::AsyncIcechunkStore;
 
 #[tokio::test]
@@ -107,6 +107,7 @@ async fn icechunk_get_partial_missing_chunk() -> Result<(), Box<dyn std::error::
     array.async_store_chunk(&[0], &[1u8, 2]).await?;
 
     let written = array.chunk_key(&[0]);
+    assert_eq!(store.size_key(&written).await?, Some(2));
     assert_eq!(
         store.get_partial(&written, ByteRange::Suffix(1)).await?,
         Some(vec![2u8].into())
@@ -119,5 +120,37 @@ async fn icechunk_get_partial_missing_chunk() -> Result<(), Box<dyn std::error::
         store.get_partial(&missing, ByteRange::Suffix(1)).await?,
         None
     );
+    assert_eq!(store.size_key(&missing).await?, None);
+    assert!(store
+        .get_partial_many(&missing, Box::new(std::iter::empty()))
+        .await?
+        .is_none());
+
+    assert!(store
+        .get_partial_many(&written, Box::new(std::iter::empty()))
+        .await?
+        .is_some());
+    Ok(())
+}
+
+#[tokio::test]
+async fn icechunk_missing_and_empty_nodes() -> Result<(), Box<dyn std::error::Error>> {
+    let storage = icechunk::new_in_memory_storage().await?;
+    let repo = Repository::create(storage).execute().await?;
+    let mut session = repo.writable_session("main").await?;
+    session
+        .add_group(icechunk::format::Path::root(), Bytes::new())
+        .await?;
+    let store = AsyncIcechunkStore::new(session);
+    let root = StoreKey::new("zarr.json")?;
+    assert_eq!(store.get(&root).await?, Some(Bytes::new()));
+    assert_eq!(store.size_key(&root).await?, Some(0));
+    for key in ["array/zarr.json", "array/.zarray", "array/c/0"] {
+        let key = StoreKey::new(key)?;
+        assert_eq!(store.get(&key).await?, None);
+        assert_eq!(store.get_partial(&key, ByteRange::from(..)).await?, None);
+        assert_eq!(store.size_key(&key).await?, None);
+    }
+    assert!(store.size_key(&StoreKey::new("invalid")?).await.is_err());
     Ok(())
 }
